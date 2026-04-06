@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Vector-JS Lab</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 13px monospace; background: #111; color: #ccc; display: flex; height: 100vh; }
+
+  aside { width: 180px; padding: 10px; border-right: 1px solid #333; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  aside h3 { font-size: 11px; color: #555; margin-bottom: 2px; }
+  aside input[type=number] { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #ccc; padding: 4px; font: 13px monospace; }
+  aside input[type=range]  { width: 100%; }
+  aside select { width: 100%; background: #1a1a1a; border: 1px solid #333; color: #ccc; padding: 3px; font: 13px monospace; }
+  aside button { width: 100%; padding: 5px; background: #1a1a1a; border: 1px solid #333; color: #ccc; cursor: pointer; font: 13px monospace; }
+  aside button:hover  { background: #222; }
+  aside button.on { color: #4ade80; border-color: #4ade80; }
+  hr { border-color: #333; }
+
+  canvas { flex: 1; background: #0d0d0d; display: block; }
+
+  .con { width: 170px; padding: 10px; border-left: 1px solid #333; font-size: 12px; overflow-y: auto; }
+  .con h3 { font-size: 11px; color: #555; margin-bottom: 6px; }
+  .con .k { color: #555; font-size: 10px; }
+  .con .v { color: #eee; font-size: 14px; margin-bottom: 8px; }
+  .con .s { color: #444; font-size: 10px; margin-top: -6px; margin-bottom: 8px; }
+  .log { margin-top: 8px; background: #0d0d0d; border: 1px solid #333; padding: 6px; max-height: 180px; overflow-y: auto; }
+  .log p { color: #555; margin: 1px 0; }
+  .log p b { color: #4ade80; }
+</style>
+</head>
+<body>
+
+<aside>
+  <h3>VA — azul</h3>
+  x <input type="number" id="ax" value="3"  oninput="u()">
+  y <input type="number" id="ay" value="2"  oninput="u()">
+  <hr>
+  <h3>VB — rojo</h3>
+  x <input type="number" id="bx" value="-1" oninput="u()">
+  y <input type="number" id="by" value="3"  oninput="u()">
+  <hr>
+  <button id="bs" onclick="tog('sum')">Suma</button>
+  <button id="bd" onclick="tog('dist')">Distancia</button>
+  <button onclick="reset()">Reset</button>
+  <hr>
+  <h3>Escalar n = <span id="sv">1.0</span></h3>
+  <input type="range" id="sc" min="-3" max="3" step="0.1" value="1" oninput="updSc()">
+  <select id="st" onchange="u()">
+    <option value="a">VA</option>
+    <option value="b">VB</option>
+    <option value="ab">Ambos</option>
+  </select>
+</aside>
+
+<canvas id="c"></canvas>
+
+<div class="con">
+  <h3>Resultados</h3>
+  <div class="k">|VA|</div><div class="v" id="rA">-</div>
+  <div class="k">|VB|</div><div class="v" id="rB">-</div>
+  <div class="k">Producto punto</div><div class="v" id="rD">-</div>
+  <div class="s" id="rDs"></div>
+  <div class="k">Ángulo</div><div class="v" id="rAng">-</div>
+  <div class="s" id="rAngS"></div>
+  <div id="rdist" style="display:none"><div class="k">Distancia</div><div class="v" id="rDist">-</div></div>
+  <div id="rsum"  style="display:none"><div class="k">VA+VB</div><div class="v" id="rSum">-</div></div>
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let sum=false, dist=false;
+
+// Resize
+function resize() {
+  cv.width  = cv.parentElement.clientWidth - 180 - 170;
+  cv.height = cv.parentElement.clientHeight;
+  draw();
+}
+window.addEventListener('resize', resize);
+
+// Leer inputs
+function v() {
+  return {
+    ax: +document.getElementById('ax').value||0,
+    ay: +document.getElementById('ay').value||0,
+    bx: +document.getElementById('bx').value||0,
+    by: +document.getElementById('by').value||0,
+    n:  +document.getElementById('sc').value,
+    t:   document.getElementById('st').value
+  };
+}
+
+const sc = () => Math.min(cv.width, cv.height) / 12;
+const cx = wx => cv.width/2  + wx*sc();
+const cy = wy => cv.height/2 - wy*sc();
+
+// Flecha
+function arrow(x1,y1,x2,y2,color,dash=false) {
+  const [px1,py1,px2,py2] = [cx(x1),cy(y1),cx(x2),cy(y2)];
+  const dx=px2-px1, dy=py2-py1, len=Math.hypot(dx,dy);
+  if(len<2) return;
+  const ux=dx/len, uy=dy/len, h=12;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+  if(dash) ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(px1,py1); ctx.lineTo(px2-ux*h*.5, py2-uy*h*.5); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(px2,py2);
+  ctx.lineTo(px2-ux*h-uy*h*.4, py2-uy*h+ux*h*.4);
+  ctx.lineTo(px2-ux*h+uy*h*.4, py2-uy*h-ux*h*.4);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// Grid
+function grid() {
+  const W=cv.width, H=cv.height, s=sc(), ox=W/2, oy=H/2;
+  ctx.fillStyle='#0d0d0d'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#1a1a1a'; ctx.lineWidth=1;
+  for(let x=ox%s;x<W;x+=s){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=oy%s;y<H;y+=s){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.strokeStyle='#2a2a2a';
+  ctx.beginPath();ctx.moveTo(0,oy);ctx.lineTo(W,oy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(ox,0);ctx.lineTo(ox,H);ctx.stroke();
+  ctx.fillStyle='#333'; ctx.font='10px monospace'; ctx.textAlign='center';
+  for(let i=-10;i<=10;i++){
+    if(!i) continue;
+    const px=ox+i*s; if(px>0&&px<W) ctx.fillText(i,px,oy+13);
+    const qy=oy-i*s; if(qy>0&&qy<H){ctx.textAlign='right';ctx.fillText(i,ox-5,qy+4);ctx.textAlign='center';}
+  }
+}
+
+// Dibujo
+function draw() {
+  const p=v(); grid();
+  // Escalado
+  if(p.n!==1){
+    if(p.t!=='b') arrow(0,0, p.ax*p.n,p.ay*p.n, '#fb923c',true);
+    if(p.t!=='a') arrow(0,0, p.bx*p.n,p.by*p.n, '#fb923c',true);
+  }
+  // Suma (punta con cola)
+  if(sum){
+    arrow(p.ax,p.ay, p.ax+p.bx,p.ay+p.by, '#4ade80',true);
+    arrow(0,0, p.ax+p.bx,p.ay+p.by, '#4ade80');
+    ctx.fillStyle='#4ade80'; ctx.font='11px monospace';
+    ctx.fillText(`(${p.ax+p.bx},${p.ay+p.by})`,cx(p.ax+p.bx)+8,cy(p.ay+p.by)-6);
+  }
+  // Distancia
+  if(dist){
+    ctx.save(); ctx.strokeStyle='#aaa'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(cx(p.ax),cy(p.ay)); ctx.lineTo(cx(p.bx),cy(p.by)); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle='#aaa'; ctx.font='11px monospace';
+    ctx.fillText(`d=${Math.hypot(p.bx-p.ax,p.by-p.ay).toFixed(2)}`,cx((p.ax+p.bx)/2)+6,cy((p.ay+p.by)/2)-6);
+  }
+  // Vectores principales
+  arrow(0,0,p.ax,p.ay,'#38bdf8');
+  arrow(0,0,p.bx,p.by,'#f87171');
+  ctx.font='12px monospace';
+  ctx.fillStyle='#38bdf8'; ctx.fillText(`VA(${p.ax},${p.ay})`,cx(p.ax)+8,cy(p.ay)-6);
+  ctx.fillStyle='#f87171'; ctx.fillText(`VB(${p.bx},${p.by})`,cx(p.bx)+8,cy(p.by)+14);
+}
+
+// Calcular
+function calc() {
+  const p=v();
+  const mA=Math.hypot(p.ax,p.ay), mB=Math.hypot(p.bx,p.by);
+  const dot=p.ax*p.bx+p.ay*p.by;
+  const ang=Math.acos(Math.max(-1,Math.min(1,mA*mB?dot/(mA*mB):0)))*180/Math.PI;
+  document.getElementById('rA').textContent   = mA.toFixed(3);
+  document.getElementById('rB').textContent   = mB.toFixed(3);
+  document.getElementById('rD').textContent   = dot.toFixed(3);
+  document.getElementById('rDs').textContent  = dot>0?'similar':dot<0?'opuesto':'perp.';
+  document.getElementById('rAng').textContent = ang.toFixed(2)+'°';
+  document.getElementById('rAngS').textContent= (ang*Math.PI/180).toFixed(4)+' rad';
+  document.getElementById('rDist').textContent= Math.hypot(p.bx-p.ax,p.by-p.ay).toFixed(3)+' u';
+  document.getElementById('rSum').textContent = `(${p.ax+p.bx}, ${p.ay+p.by})`;
+  document.getElementById('rdist').style.display = dist?'block':'none';
+  document.getElementById('rsum').style.display  = sum ?'block':'none';
+}
+
+function log(m) {
+  const d=document.getElementById('log'), p=document.createElement('p');
+  p.innerHTML=`<b>></b> ${m}`; d.appendChild(p); d.scrollTop=d.scrollHeight;
+}
+
+function tog(op) {
+  if(op==='sum')  { sum =!sum;  document.getElementById('bs').classList.toggle('on',sum);  }
+  if(op==='dist') { dist=!dist; document.getElementById('bd').classList.toggle('on',dist); }
+  const p=v();
+  if(op==='sum')  log(sum  ? `Suma=(${p.ax+p.bx},${p.ay+p.by})` : 'Suma off');
+  if(op==='dist') log(dist ? `Dist=${Math.hypot(p.bx-p.ax,p.by-p.ay).toFixed(2)}` : 'Dist off');
+  u();
+}
+
+function updSc() {
+  const n=+document.getElementById('sc').value;
+  document.getElementById('sv').textContent=n.toFixed(1);
+  log(`n=${n.toFixed(1)}`); u();
+}
+
+function reset() {
+  sum=dist=false;
+  document.getElementById('sc').value=1; document.getElementById('sv').textContent='1.0';
+  document.getElementById('st').value='a';
+  document.getElementById('bs').classList.remove('on');
+  document.getElementById('bd').classList.remove('on');
+  log('reset'); u();
+}
+
+function u() { draw(); calc(); }
+
+resize();
+log('listo');
+</script>
+</body>
+</html>
